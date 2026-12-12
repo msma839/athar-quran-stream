@@ -2,7 +2,7 @@
 FROM alpine:3.20 AS media
 RUN apk add --no-cache ffmpeg
 WORKDIR /asset
-COPY frame.png ikhlas.mp3 s113.mp3 s114.mp3 ./
+COPY naba.mp4 ikhlas.mp4 ./
 COPY build_loop.sh ./
 RUN sh build_loop.sh
 
@@ -15,5 +15,6 @@ COPY stream.sh /app/stream.sh
 RUN chmod +x /app/stream.sh
 ENV TARGET=test \
     STREAM_KEY="" \
+    STREAM_SECONDS=7200 \
     TEST_SECONDS=300
 ENTRYPOINT ["/app/stream.sh"]
