@@ -10,18 +10,40 @@ set -e
 FIRST_SURAH="${FIRST_SURAH:-78}"
 LAST_SURAH="${LAST_SURAH:-114}"
 BASE="${R2_PUBLIC_BASE:-https://pub-262c19b1ff51461c93deaf719339cc86.r2.dev}"
+# Per-surah ident ("فاصل") played right before each surah. Set FASEL_TEMPLATE=off
+# to stream the surahs only. A missing ident is skipped with a warning, so a
+# naming mismatch degrades the stream instead of stopping it.
+FASEL_TEMPLATE="${FASEL_TEMPLATE:-athar-juz-amma-fasel-%03d.mp4}"
 LIST="${PLAYLIST:-/tmp/playlist.txt}"
 RECONNECT_DELAY="${RECONNECT_DELAY:-10}"
 SECS="${STREAM_SECONDS:-0}"
 
+# True when the object is readable (public R2 over https).
+remote_ok() {
+  ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" >/dev/null 2>&1
+}
+
 build_playlist() {
   : > "$LIST"
+  idents=0
+  missing=""
   n="$FIRST_SURAH"
   while [ "$n" -le "$LAST_SURAH" ]; do
-    printf "file '%s/athar-juz-amma-%03d.mp4'\n" "$BASE" "$n" >> "$LIST"
+    surah_url=$(printf "%s/athar-juz-amma-%03d.mp4" "$BASE" "$n")
+    if [ -n "$FASEL_TEMPLATE" ] && [ "$FASEL_TEMPLATE" != "off" ]; then
+      fasel_url=$(printf "%s/$FASEL_TEMPLATE" "$BASE" "$n")
+      if remote_ok "$fasel_url"; then
+        printf "file '%s'\n" "$fasel_url" >> "$LIST"
+        idents=$((idents + 1))
+      else
+        missing="$missing $(printf '%03d' "$n")"
+      fi
+    fi
+    printf "file '%s'\n" "$surah_url" >> "$LIST"
     n=$((n + 1))
   done
-  echo "playlist: $((LAST_SURAH - FIRST_SURAH + 1)) surahs from $BASE"
+  echo "playlist: $((LAST_SURAH - FIRST_SURAH + 1)) surahs, $idents idents from $BASE"
+  [ -n "$missing" ] && echo "warning: no ident for surahs:$missing (streaming those surahs without one)" >&2
 }
 
 # -re realtime pacing; the concat demuxer needs https whitelisted to read R2;
